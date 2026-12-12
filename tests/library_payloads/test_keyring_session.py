@@ -89,14 +89,14 @@ class KeyringPolicyTests(unittest.TestCase):
             sock.bind(str(control/'control'))
             login = '/org/freedesktop/secrets/collection/login'
             self.state(login=login)
-            p = self.run_helper(TS_KEYRING_AUTH='password')
+            p = self.run_helper()
         self.assertEqual(p.returncode, 0, p.stderr)
         self.assertIn('--start', self.state()['starts'][0])
         self.assertNotIn('--replace', self.state()['starts'][0])
         self.assertIn('TS_KEYRING_STORAGE=login', p.stdout)
 
-    def test_password_login_never_silently_uses_session_storage(self):
-        p = self.run_helper(TS_KEYRING_AUTH='password')
+    def test_explicit_login_mode_never_silently_uses_session_storage(self):
+        p = self.run_helper(KEYRING_MODE='login')
         self.assertNotEqual(p.returncode, 0)
         self.assertIn('login keyring is absent', p.stderr)
         self.assertEqual(self.state()['alias_writes'], 0)
