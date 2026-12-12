@@ -2,7 +2,7 @@
 
 export PACKAGE=kmod
 export PORTS=$PACKAGE
-export DROP_DIRS="usr/lib64/doc"
+export DROP_DIRS=""
 repackage -e
 
 returnval=$?
