@@ -2,7 +2,7 @@
 
 export PACKAGE=dhclient
 export PORTS=dhcp-client
-export DROP_DIRS="bin etc"
+export DROP_DIRS="etc"
 export DROP_FILES="dhcpd dhcrelay"
 export CREATE_EMPTY_DIRS="var/db"
 repackage -e

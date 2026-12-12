@@ -1,6 +1,55 @@
 #!/bin/sh
 
-. `dirname $0`/common
+nts_sources=/etc/ntp-nts.servers
+nts_config=/run/thinstation-ntp/ntp.conf
+
+nts_configured() {
+    [ -e "$nts_sources" ] || [ -L "$nts_sources" ]
+}
+
+write_nts_config() (
+    if [ ! -f "$nts_sources" ] || [ -L "$nts_sources" ]; then
+        echo "NTS requires a regular file at $nts_sources" >&2
+        return 1
+    fi
+    metadata=$(stat -c '%u:%a' -- "$nts_sources") || return 1
+    mode=${metadata#*:}
+    case "$mode" in
+        ''|*[!0-7]*) return 1 ;;
+    esac
+    if [ "${metadata%%:*}" != 0 ] || [ "$((0$mode & 022))" -ne 0 ]; then
+        echo "NTS sources must be root-owned and writable only by root" >&2
+        return 1
+    fi
+
+    temp_config=$(mktemp "${nts_config%/*}/nts.XXXXXX") || return 1
+    trap 'rm -f -- "$temp_config"' EXIT
+    cat > "$temp_config" <<'EOF' || return 1
+driftfile /var/lib/ntp/drift
+restrict default nomodify noquery limited
+restrict 127.0.0.1
+restrict -6 ::1
+EOF
+    have_server=false
+    while read -r server || [ -n "$server" ]; do
+        case "$server" in
+            ''|'#'*) continue ;;
+        esac
+        # Hostnames are data. Do not accept ntp.conf options or a literal IP.
+        if [ "${#server}" -gt 253 ] || ! printf '%s\n' "$server" |
+            LC_ALL=C grep -Eq '^([A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?$'; then
+            echo "NTS sources must be one DNS hostname per line in $nts_sources" >&2
+            return 1
+        fi
+        printf 'server %s iburst nts\n' "$server" >> "$temp_config" || return 1
+        have_server=true
+    done < "$nts_sources"
+    if [ "$have_server" != true ]; then
+        echo "No NTS servers configured in $nts_sources" >&2
+        return 1
+    fi
+    mv -f -- "$temp_config" "$nts_config"
+)
 
 start() {
     if [ -n "$NET_TIME_SERVER" ]; then
@@ -24,7 +73,27 @@ update_rtc() {
     fi
 }
 
+# The opt-in uses only the local source list and the system CA store.
+# Do not load the legacy network/profile configuration on this path.
+if nts_configured; then
+    case "$1" in
+        daemon)
+            write_nts_config || exit 1
+            exec /usr/bin/ntpd -g -N -u ntp:ntp -c "$nts_config"
+            ;;
+        start|init|update_rtc)
+            exit 0
+            ;;
+    esac
+fi
+
+. "$(dirname "$0")/common"
+
 case "$1" in
+    daemon)
+        start
+        exec /usr/bin/ntpd -g -N -u ntp:ntp
+        ;;
     start|init)
         start
         ;;

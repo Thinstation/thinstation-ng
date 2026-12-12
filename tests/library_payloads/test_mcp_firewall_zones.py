@@ -7,15 +7,15 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 PACKAGE = ROOT / "ts/build/packages/mcp-appliance"
-FINALIZER = PACKAGE / "build/finalize"
+FINALIZER = ROOT / "ts/build/packages/firewalld/build/finalize"
 GUARD = PACKAGE / "usr/bin/mcp-firewalld-netbios-guard"
 DROPIN = PACKAGE / "etc/systemd/system/firewalld.service.d/20-mcp-netbios.conf"
 
 
 def cleanup_fragment():
     source = FINALIZER.read_text()
-    start = source.split("# BEGIN MCP BUILD-TIME NETBIOS CLEANUP\n", 1)[1]
-    return start.split("# END MCP BUILD-TIME NETBIOS CLEANUP", 1)[0]
+    start = source.split("# BEGIN FIREWALLD BUILD-TIME NETBIOS CLEANUP\n", 1)[1]
+    return start.split("# END FIREWALLD BUILD-TIME NETBIOS CLEANUP", 1)[0]
 
 
 class NetbiosFinalizeTests(unittest.TestCase):
@@ -23,7 +23,7 @@ class NetbiosFinalizeTests(unittest.TestCase):
         self.assertFalse(GUARD.exists())
         self.assertFalse(DROPIN.exists())
         fragment = cleanup_fragment()
-        self.assertIn("MCP_MODULE_ROOTS", fragment)
+        self.assertIn("FIREWALLD_MODULE_ROOTS", fragment)
         self.assertNotIn("modprobe -n", fragment)
         self.assertIn("nf_conntrack_netbios_ns.ko", fragment)
 
@@ -55,9 +55,9 @@ class NetbiosFinalizeTests(unittest.TestCase):
             for name in ("home", "internal", "FedoraWorkstation", "public"):
                 (zones / (name + ".xml")).write_text(zone_sample)
             (services / "netbios-ns.xml").write_text(service_sample)
-            env = dict(os.environ, MCP_MODULE_ROOTS=str(module_dir),
-                       MCP_FIREWALL_ZONE_DIRS=str(zones),
-                       MCP_FIREWALL_SERVICE_DIRS=str(services))
+            env = dict(os.environ, FIREWALLD_MODULE_ROOTS=str(module_dir),
+                       FIREWALLD_ZONE_DIRS=str(zones),
+                       FIREWALLD_SERVICE_DIRS=str(services))
             for _ in range(2):  # finalization must be idempotent
                 result = subprocess.run(["sh", "-eu", "-c", cleanup_fragment()],
                                         env=env, text=True, capture_output=True,

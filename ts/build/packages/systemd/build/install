@@ -13,9 +13,7 @@ export DROP_FILES="	etc.conf \
 			issue \
 			init"
 
-export DROP_DIRS="	etc/kernel \
-			dnf5 \
-			kernel "
+export DROP_DIRS="etc/kernel usr/share/dnf5 usr/lib64/kernel"
 
 repackage -e
 returnval=$?

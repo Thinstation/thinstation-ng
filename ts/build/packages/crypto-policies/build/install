@@ -3,11 +3,15 @@
 export PACKAGE="crypto-policies"
 export PORTS="crypto-policies"
 export DROP_FILES="default-config default-fips-config reload-cmds.sh"
-export DROP_DIRS="usr/lib64/crypto-policies/back-ends usr/lib64/crypto-policies/policies usr/lib64/crypto-policies/EMPTY usr/lib64/crypto-policies/FUTURE  etc/crypto-policies/back-ends etc/crypto-policies/local.d etc/crypto-policies/policies etc/crypto-policies/state"
+export DROP_DIRS="etc/crypto-policies/back-ends etc/crypto-policies/state"
 export CREATE_EMPTY_DIRS=""
 repackage -e
 
 returnval=$?
+[ "$returnval" -eq 0 ] || exit "$returnval"
+
+# These RPM directories may be absent after a previous policy build.
+rm -rf -- /build/packages/crypto-policies/etc/crypto-policies/local.d /build/packages/crypto-policies/etc/crypto-policies/policies || exit $?
 
 for policy in LEGACY DEFAULT FIPS; do
         mkdir -p /build/packages/crypto-policies/etc/crypto-policies/$policy
