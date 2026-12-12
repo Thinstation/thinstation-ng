@@ -1,3 +1,8 @@
-#pcscd 60
+#pcscd 29
+# Match RuntimeDirectory=pcscd before systemd normalizes image ownership.
+if [ -d /run/pcscd ]; then
+    install -d -m 0755 -o pcscd -g pcscd /run/pcscd
+fi
+
 systemctl enable pcscd.init
 systemctl enable pcscd.socket

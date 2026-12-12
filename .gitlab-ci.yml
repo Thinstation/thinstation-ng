@@ -34,7 +34,7 @@ build-mcp-appliance:
     - sudo ./setup-chroot -e cp -a /build/conf/mcp-appliance/thinstation.conf.buildtime /build/thinstation.conf.buildtime
     - sudo sed -i -E "s#^NET_HOSTNAME=.*#NET_HOSTNAME=${MCP_APPLIANCE_HOSTNAME}#" ts/build/thinstation.conf.buildtime
     - sudo sed -i -E "s#^TIME_ZONE=.*#TIME_ZONE=${MCP_APPLIANCE_TIME_ZONE}#" ts/build/thinstation.conf.buildtime
-    - sudo ./setup-chroot -e stb
+    - sudo env MAX_PARALLEL_DOWNLOADS="$MAX_PARALLEL_DOWNLOADS" MAX_DOWNLOADS_PER_MIRROR="$MAX_DOWNLOADS_PER_MIRROR" ./setup-chroot -e stb
     - |
       set -euo pipefail
       mkdir -p "$CI_PROJECT_DIR/mcp-appliance-diagnostics"

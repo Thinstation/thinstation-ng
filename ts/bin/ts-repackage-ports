@@ -1,0 +1,52 @@
+#!/usr/bin/python3
+"""Read static Fedora RPM names from repackage recipes without running them."""
+
+from pathlib import Path
+import re
+import sys
+
+NAME = re.compile(r"[a-zA-Z0-9_][a-zA-Z0-9_+.-]*")
+REPACKAGE = re.compile(r"^[ \t]*repackage[ \t]+(?:-e|--env)(?=[ \t\n;]|$)", re.M)
+
+
+def assignment(source, key):
+    prefix = rf"^[ \t]*(?:export[ \t]+)?{key}="
+    if len(re.findall(prefix, source, re.M)) != 1:
+        return None
+    match = re.search(
+        prefix + r"""(?:"([^"]*)"|'([^']*)'|([^ \t\n;]+))(?=[ \t]*(?:#.*)?$)""",
+        source,
+        re.M,
+    )
+    if match:
+        return match[0].split("=", 1)[1]
+    return None
+
+
+def recipe_ports(recipe):
+    source = recipe.read_text().replace("\\\n", "")
+    if not REPACKAGE.search(source):
+        return ()
+    if re.search(r"^[ \t]*(?:export[ \t]+)?RPM=", source, re.M):
+        return ()
+
+    ports = assignment(source, "PORTS")
+    if ports is None:
+        return ()
+    if ports.startswith("'"):
+        names = ports[1:-1].split()
+    else:
+        package = (assignment(source, "PACKAGE") or "").strip("'\"")
+        names = [
+            package if word in ("$PACKAGE", "${PACKAGE}") else word
+            for word in ports.strip('"').split()
+        ]
+    if all(name and NAME.fullmatch(name) for name in names):
+        return names
+    return ()
+
+
+if __name__ == "__main__":
+    names = {name for arg in sys.argv[1:] for name in recipe_ports(Path(arg))}
+    for name in sorted(names):
+        print(name)

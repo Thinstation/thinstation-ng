@@ -61,10 +61,10 @@ variables:
     description: "Minimal RPM preload required by the MCP appliance package recipes."
   MAX_PARALLEL_DOWNLOADS:
     value: "20"
-    description: "Maximum number of concurrent DNF downloads during chroot setup."
+    description: "Maximum number of concurrent DNF downloads during chroot setup and image builds."
   MAX_DOWNLOADS_PER_MIRROR:
     value: "20"
-    description: "Maximum number of concurrent DNF downloads per mirror during chroot setup."
+    description: "Maximum number of concurrent DNF downloads per mirror during chroot setup and image builds."
   TS_EXTRA_PORTS:
     value: "audit audit-libs audit-rules libcap-ng-utils bridge-utils dbus-glib dhcp-client docker-cli docker-buildx docker-compose docker-compose-switch containerd moby-filesystem runc tini-static moby-engine moby-engine-nano moby-engine-rootless-extras rootlesskit criu libnet pigz slirp4netns libslirp shadow-utils ebtables-legacy firewall-config firewalld firewalld-filesystem ipset ipset-libs libcap-ng-python3 python3-firewall python3-nftables libnfnetlink libnetfilter_conntrack dejavu-sans-fonts e2fsprogs gdisk parted iproute jq sqlite rsync tpm2-tools nano gdk-pixbuf2-modules-extra gdk-pixbuf2-xlib gtk2-immodule-xim gtk2-immodules gtk2-engines device-mapper device-mapper-libs device-mapper-event device-mapper-multipath device-mapper-multipath-libs lvm2 lvm2-libs NetworkManager NetworkManager-libnm NetworkManager-bluetooth NetworkManager-wifi NetworkManager-wwan libnma mobile-broadband-provider-info network-manager-applet nm-connection-editor openresolv iptables-nft iptables-legacy iptables-legacy-libs iptables-libs iptables-services iptables-utils open-vm-tools open-vm-tools-desktop openssh-server python3-abrt-addon python3-tkinter qemu-guest-agent spice-vdagent sudo virtualbox-guest-additions vulkan-tools vulkan-validation-layers numlockx rgb xorg-x11-fonts-misc xset xe-guest-utilities-latest xmlsec1-gcrypt xmlsec1-gnutls xmlsec1-nss yad"
     description: "Official RPMs required by the shared appliance profile, preloaded in the initial chroot DNF transaction."
@@ -103,7 +103,7 @@ build-thinstation-ng:
     - git checkout -f "$CI_COMMIT_SHA"
     # Unmodified stock profile. setup-chroot initialization performs unwind.
     - sudo env MAX_PARALLEL_DOWNLOADS="$MAX_PARALLEL_DOWNLOADS" MAX_DOWNLOADS_PER_MIRROR="$MAX_DOWNLOADS_PER_MIRROR" TS_EXTRA_PORTS="$TS_EXTRA_PORTS" ./setup-chroot -i
-    - sudo ./setup-chroot -e stb
+    - sudo env MAX_PARALLEL_DOWNLOADS="$MAX_PARALLEL_DOWNLOADS" MAX_DOWNLOADS_PER_MIRROR="$MAX_DOWNLOADS_PER_MIRROR" ./setup-chroot -e stb
     - test -s ts/build/boot-images/grub/thinstation-efi.iso
     - sudo cp ts/build/boot-images/grub/thinstation-efi.iso "$CI_PROJECT_DIR/thinstation-ng-$CI_PIPELINE_ID.iso"
     - cd "$CI_PROJECT_DIR"
@@ -153,7 +153,7 @@ build-npm:
     - sudo ./setup-chroot -e ts/bin/export-docker-images build/packages/nginx-proxy-manager/build/images.conf build/boot-images/grub/efi-source/Docker
     - sudo ./setup-chroot -e cp -a /build/conf/boot2docker/* /build/.
     - sudo sed -i 's/^#package nginx-proxy-manager/package nginx-proxy-manager/' ts/build/build.conf
-    - sudo ./setup-chroot -e stb
+    - sudo env MAX_PARALLEL_DOWNLOADS="$MAX_PARALLEL_DOWNLOADS" MAX_DOWNLOADS_PER_MIRROR="$MAX_DOWNLOADS_PER_MIRROR" ./setup-chroot -e stb
 
     # Export and name the ISO.
     - sudo mv ts/build/boot-images/grub/thinstation-efi.iso "$CI_PROJECT_DIR/npm.iso"
@@ -208,7 +208,7 @@ build-warpgate-infisical:
     - sudo sed -i -E "s#infisical/cli:[0-9]+\.[0-9]+\.[0-9]+#infisical/cli:$INFISICAL_CLI_VERSION#" ts/build/packages/warpgate-infisical/build/images.conf
     - sudo sed -i -E "s#infisical/cli:[0-9]+\.[0-9]+\.[0-9]+#infisical/cli:$INFISICAL_CLI_VERSION#" ts/build/packages/warpgate-infisical/build/extra/usr/lib/thinstation/docker-stacks/warpgate/docker-compose.yml
     - sudo ./setup-chroot -e ts/bin/export-docker-images build/packages/warpgate-infisical/build/images.conf build/boot-images/grub/efi-source/Docker
-    - sudo ./setup-chroot -e stb
+    - sudo env MAX_PARALLEL_DOWNLOADS="$MAX_PARALLEL_DOWNLOADS" MAX_DOWNLOADS_PER_MIRROR="$MAX_DOWNLOADS_PER_MIRROR" ./setup-chroot -e stb
     - sudo mv ts/build/boot-images/grub/thinstation-efi.iso "$CI_PROJECT_DIR/warpgate-infisical.iso"
     - cd "$CI_PROJECT_DIR"
     - STAMP="$(date -u -d "$CI_PIPELINE_CREATED_AT" +%Y%m%dT%H%M%SZ)"
@@ -258,7 +258,7 @@ build-infisical-vault:
     - sudo sed -i -E "s#postgres:[^|]+#postgres:${INFISICAL_POSTGRES_IMAGE}#" ts/build/packages/infisical-vault/build/images.conf
     - sudo sed -i -E "s#redis:[^|]+#redis:${INFISICAL_REDIS_IMAGE}#" ts/build/packages/infisical-vault/build/images.conf
     - sudo ./setup-chroot -e ts/bin/export-docker-images build/packages/infisical-vault/build/images.conf build/boot-images/grub/efi-source/Docker
-    - sudo ./setup-chroot -e stb
+    - sudo env MAX_PARALLEL_DOWNLOADS="$MAX_PARALLEL_DOWNLOADS" MAX_DOWNLOADS_PER_MIRROR="$MAX_DOWNLOADS_PER_MIRROR" ./setup-chroot -e stb
     - sudo mv ts/build/boot-images/grub/thinstation-efi.iso "$CI_PROJECT_DIR/infisical-vault.iso"
     - cd "$CI_PROJECT_DIR"
     - STAMP="$(date -u -d "$CI_PIPELINE_CREATED_AT" +%Y%m%dT%H%M%SZ)"
@@ -520,7 +520,7 @@ build-gitlab-ee:
 
     - sudo sed -i -E "s#gitlab/gitlab-ee:[0-9]+\\.[0-9]+\\.[0-9]+-ee\\.0#gitlab/gitlab-ee:${GITLAB_EE_VERSION}-ee.0#" ts/build/packages/gitlab-ee/build/images.conf
     - sudo ./setup-chroot -e ts/bin/export-docker-images build/packages/gitlab-ee/build/images.conf build/boot-images/grub/efi-source/Docker
-    - sudo ./setup-chroot -e stb
+    - sudo env MAX_PARALLEL_DOWNLOADS="$MAX_PARALLEL_DOWNLOADS" MAX_DOWNLOADS_PER_MIRROR="$MAX_DOWNLOADS_PER_MIRROR" ./setup-chroot -e stb
     - sudo mv ts/build/boot-images/grub/thinstation-efi.iso "$CI_PROJECT_DIR/gitlab-ee.iso"
     - cd "$CI_PROJECT_DIR"
     - STAMP="$(date -u -d "$CI_PIPELINE_CREATED_AT" +%Y%m%dT%H%M%SZ)"
@@ -601,7 +601,7 @@ test-usr-merge-prototype:
       }
 
       echo "=== lotsofmem ==="
-      sudo ./setup-chroot -e stb
+      sudo env MAX_PARALLEL_DOWNLOADS="$MAX_PARALLEL_DOWNLOADS" MAX_DOWNLOADS_PER_MIRROR="$MAX_DOWNLOADS_PER_MIRROR" ./setup-chroot -e stb
       check_layout
       rm -rf ts/build/usr-squash-check
       sudo unsquashfs -f -d ts/build/usr-squash-check ts/build/boot-images/initrd/lib.squash >/dev/null
@@ -612,14 +612,14 @@ test-usr-merge-prototype:
 
       echo "=== mounted fastboot ==="
       sudo sed -i 's/^param fastboot[[:space:]].*/param fastboot       true/' ts/build/build.conf
-      sudo ./setup-chroot -e stb
+      sudo env MAX_PARALLEL_DOWNLOADS="$MAX_PARALLEL_DOWNLOADS" MAX_DOWNLOADS_PER_MIRROR="$MAX_DOWNLOADS_PER_MIRROR" ./setup-chroot -e stb
       check_layout
       cp ts/build/build.log ts/build/usr-merge-fastboot-build.log
       boot_and_check fastboot yes
 
       echo "=== non-fastboot ==="
       sudo sed -i 's/^param fastboot[[:space:]].*/param fastboot       false/' ts/build/build.conf
-      sudo ./setup-chroot -e stb
+      sudo env MAX_PARALLEL_DOWNLOADS="$MAX_PARALLEL_DOWNLOADS" MAX_DOWNLOADS_PER_MIRROR="$MAX_DOWNLOADS_PER_MIRROR" ./setup-chroot -e stb
       check_layout
       test ! -e ts/build/boot-images/initrd/lib.squash
       cp ts/build/build.log ts/build/usr-merge-nofastboot-build.log
@@ -709,7 +709,7 @@ build-mcp-appliance:
     - sudo ./setup-chroot -e cp -a /build/conf/mcp-appliance/thinstation.conf.buildtime /build/thinstation.conf.buildtime
     - sudo sed -i -E "s#^NET_HOSTNAME=.*#NET_HOSTNAME=${MCP_APPLIANCE_HOSTNAME}#" ts/build/thinstation.conf.buildtime
     - sudo sed -i -E "s#^TIME_ZONE=.*#TIME_ZONE=${MCP_APPLIANCE_TIME_ZONE}#" ts/build/thinstation.conf.buildtime
-    - sudo ./setup-chroot -e stb
+    - sudo env MAX_PARALLEL_DOWNLOADS="$MAX_PARALLEL_DOWNLOADS" MAX_DOWNLOADS_PER_MIRROR="$MAX_DOWNLOADS_PER_MIRROR" ./setup-chroot -e stb
     - test -s ts/build/boot-images/grub/efi-source/EFI/BOOT/BOOTX64.EFI
     - test -s ts/build/boot-images/grub/thinstation-efi.iso
     - cd "$CI_PROJECT_DIR"
