@@ -6,7 +6,8 @@ import tarfile
 import tempfile
 import unittest
 
-REPACKAGE = Path(__file__).resolve().parents[2] / "ts/bin/repackage"
+BIN = Path(__file__).resolve().parents[2] / "ts/bin"
+REPACKAGE = BIN / "repackage"
 
 HARNESS = r"""
 source <(sed '/^get_opts "\$@"$/,$d' "$1")
@@ -75,6 +76,43 @@ dnf() {
 rpm2archive() { echo "RPM2ARCHIVE:$1" >> "$TEST_LOG"; cat "$TEST_ARCHIVE"; }
 extract_archive
 """
+
+BATCH_HARNESS = r"""
+source <(sed '/^get_opts "\$@"$/,$d' "$1")
+rpm() {
+    case "$1" in
+        --eval) echo x86_64 ;;
+        -qa) printf '%s\n' installed.noarch; cat "$TEST_STATE" ;;
+        -qp) printf '%s' 'collision noarch' ;;
+        *) return 1 ;;
+    esac
+}
+dnf() {
+    case "$*" in
+        *--version*) return "$TEST_DNF_PROBE" ;;
+    esac
+    printf '%s\n' "$*" >> "$TEST_LOG"
+    case " $* " in
+        *" repoquery "*)
+            printf '%s\n' 'foo i686' 'foo noarch' 'foo x86_64' 'font noarch' 'collision noarch'
+            ;;
+        " install "*)
+            printf '%s\n' foo.x86_64 font.noarch >> "$TEST_STATE"
+            ;;
+        " download "*)
+            local arg
+            for arg in "$@"; do
+                case "$arg" in
+                    --destdir=*) touch "${arg#*=}/collision-1.0-1.noarch.rpm" ;;
+                esac
+            done
+            ;;
+        *) return 1 ;;
+    esac
+}
+prepare_rpms installed foo font collision unavailable
+"""
+
 
 class HybridRepackageTests(unittest.TestCase):
     def setUp(self):
@@ -173,6 +211,61 @@ class HybridRepackageTests(unittest.TestCase):
         self.assertIn("DNF:install --setopt=keepcache=1 --setopt=install_weak_deps=False -y foo.x86_64", log)
         self.assertIn("DNF:download --arch=x86_64 ", log)
         self.assertNotIn("DNF:download --arch=i686", log)
+
+    def test_batch_uses_one_transaction_and_downloads_skipped_archives(self):
+        self.state.touch()
+        env = dict(self.env, MAX_PARALLEL_DOWNLOADS="12", MAX_DOWNLOADS_PER_MIRROR="4",
+                   TEST_DNF_PROBE="0")
+        result = subprocess.run(["bash", "-c", BATCH_HARNESS, "test", str(REPACKAGE)],
+                                env=env, capture_output=True, text=True, timeout=30)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        repoquery, install, download = self.log.read_text().splitlines()
+        self.assertIn("repoquery --available", repoquery)
+        self.assertTrue(repoquery.endswith("foo font collision unavailable"))
+        self.assertTrue(install.endswith("-y foo.x86_64 font.noarch collision.noarch"))
+        self.assertNotIn("--allowerasing", install)
+        self.assertTrue(download.endswith(" collision.noarch"))
+        for command in (install, download):
+            self.assertIn("--setopt=max_parallel_downloads=12", command)
+            self.assertIn("--setopt=max_downloads_per_mirror=4", command)
+        self.assertTrue((self.cache / "thinstation-repackage/packages/collision-1.0-1.noarch.rpm").exists())
+
+    def test_batch_works_without_per_mirror_option(self):
+        self.state.touch()
+        env = dict(self.env, MAX_PARALLEL_DOWNLOADS="8", TEST_DNF_PROBE="1")
+        result = subprocess.run(["bash", "-c", BATCH_HARNESS, "test", str(REPACKAGE)],
+                                env=env, capture_output=True, text=True, timeout=30)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        log = self.log.read_text()
+        self.assertIn("--setopt=max_parallel_downloads=8", log)
+        self.assertNotIn("--setopt=max_downloads_per_mirror", log)
+
+    def test_prepared_collision_reuses_archive_without_retrying_install(self):
+        dest = self.cache / "thinstation-repackage/packages"
+        dest.mkdir(parents=True)
+        (dest / "foo-1.0-1.x86_64.rpm").write_bytes(self.archive.read_bytes())
+        self.env["TS_REPACKAGE_PREPARED_PORTS"] = "other foo another"
+        log = self.run_case(collision=True)
+        self.assertNotIn("DNF:", log)
+        self.assertIn("RPM2ARCHIVE:", log)
+
+    def test_static_ports_are_deduplicated_without_running_recipes(self):
+        recipes = {
+            "regular": 'export PORTS="alpha beta\\\n gamma"\nrepackage -e\nexit 42\n',
+            "named": 'export PACKAGE=delta\nexport PORTS=$PACKAGE\nrepackage -e\n',
+            "empty": 'export PORTS=""\nrepackage -e\n',
+            "overlap": 'PORTS="alpha epsilon"\nrepackage --env\n',
+            "external": 'export RPM=external.rpm\nexport PORTS=skip\nrepackage -e\n',
+            "dynamic": 'export PORTS="$(touch should-not-run)"\nrepackage -e\n',
+            "unrelated": 'export PORTS=skip\n# repackage -e\n',
+        }
+        for name, content in recipes.items():
+            (self.root / name).write_text(content)
+        result = subprocess.run(["python3", str(BIN / "ts-repackage-ports"), *recipes],
+                                cwd=self.root, capture_output=True, text=True, timeout=30)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(result.stdout.splitlines(), ["alpha", "beta", "delta", "epsilon", "gamma"])
+        self.assertFalse((self.root / "should-not-run").exists())
 
     def test_source_does_not_use_allowerasing(self):
         src = REPACKAGE.read_text()

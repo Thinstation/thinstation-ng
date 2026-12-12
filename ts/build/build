@@ -1125,10 +1125,39 @@ done
 
 install_non_distributable()
 {
+	local marker package recipe ports
+	local -a selected=() recipes=() rpm_names=()
+	local -A seen=()
+
+	while IFS= read -r -d '' marker; do
+		package=${marker##*/}
+		package=${package%.*}
+		if [ -z "${seen[$package]+set}" ]; then
+			selected+=("$package")
+			seen[$package]=1
+		fi
+	done < <(find "$PACDIR" -maxdepth 1 -type f \
+		\( -name '*.package' -o -name '*.pkg' \) -print0 | sort -z)
+
+	for package in "${selected[@]}"; do
+		find_package "$package" || continue
+		recipe="$pkgpath/build/install"
+		if [ -f "$recipe" ] && [ ! -e "$pkgpath/build/installed" ] &&
+		   [ ! -e "$PACDIR/${package}url.param" ]; then
+			recipes+=("$recipe")
+		fi
+	done
+	if [ "${#recipes[@]}" -gt 0 ] &&
+	   ports=$(ts-repackage-ports "${recipes[@]}") && [ -n "$ports" ]; then
+		mapfile -t rpm_names <<< "$ports"
+		if ! repackage --prepare "${rpm_names[@]}"; then
+			echo "Warning: bulk RPM preparation failed; using per-package preparation" >&2
+			rpm_names=()
+		fi
+	fi
+
 	echo -e "\nAdding and install non-distributable binaries\n"
-	for package in `ls $PACDIR | grep -v "\.param"`; do
-		package=${package%.package}
-		package=${package%.pkg}
+	for package in "${selected[@]}"; do
 		# Check if need to add full locale support for package
 		if [ -e $PACDIR/fulllocales.param ]; then
                                 . $PACDIR/fulllocales.param
@@ -1146,7 +1175,8 @@ install_non_distributable()
 					exit 1
 				fi
 			elif [ "`cat $pkgpath/build/install |grep -c -e repackage`" -gt "0" ]; then
-				if $pkgpath/build/install && [ -e "$pkgpath/build/installed" ]; then
+				if TS_REPACKAGE_PREPARED_PORTS="${rpm_names[*]}" "$pkgpath/build/install" &&
+				   [ -e "$pkgpath/build/installed" ]; then
 					touch $pkgpath/build/installed
 					echo -e "$package: Setup complete"
 				else

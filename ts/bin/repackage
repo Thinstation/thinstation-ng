@@ -14,7 +14,8 @@ the destination will be in $TSWRKNG/packages/(specified package) folder.
 This can be overridden with the -t or --temp (path to temp folder)
 syntax.
 
-Usage: repackage (-t (path to temp folder)) (crux port)
+Usage: repackage [-t temp-folder] RPM-name
+       repackage --prepare RPM-name ...
 
 "
 }
@@ -26,6 +27,7 @@ get_opts()
 		case "$1" in
 			-h|--help)		show_help ; exit 255 ;;
 			-t|--temp)		temp_folder="$2" ; shift ;;
+			--prepare)		shift; prepare_rpms "$@"; exit $? ;;
 			-e|--env)		from_env ; exit $? ;;
 			-c|--clean)		clean ; exit $? ;;
 			*)			package="$1" ;;
@@ -177,12 +179,92 @@ find_cached_rpm()
 }
 
 
+# DNF5 gained per-mirror limits after Fedora 42.
+rpm_dnf_options()
+{
+    dnf_options=(--setopt=max_parallel_downloads="${MAX_PARALLEL_DOWNLOADS:-3}")
+    if dnf --setopt=max_downloads_per_mirror=1 --version >/dev/null 2>&1; then
+        dnf_options+=(--setopt=max_downloads_per_mirror="${MAX_DOWNLOADS_PER_MIRROR:-3}")
+    fi
+}
+
+prepare_rpms()
+{
+    [ "$#" -gt 0 ] || return 0
+    local native cache name spec arch candidate metadata installed
+    local -a missing=() query=() install=() download=() dnf_options
+    local -A candidates=() cached=()
+    native="$(rpm --eval '%{_arch}')" || return $?
+    installed="$(rpm -qa --qf '%{NAME}.%{ARCH}\n')" || return $?
+    installed=$'\n'"$installed"$'\n'
+    cache="${TS_REPACKAGE_DNF_CACHE:-/var/cache/dnf}"
+    for name in "$@"; do
+        if [[ ! "$name" =~ ^[a-zA-Z0-9_][a-zA-Z0-9_+.-]*$ ]]; then
+            echo "Invalid RPM name: $name" >&2
+            return 1
+        fi
+        if [[ "$installed" == *$'\n'"$name.$native"$'\n'* ||
+              "$installed" == *$'\n'"$name.noarch"$'\n'* ]]; then
+            continue
+        fi
+        missing+=("$name")
+        if candidate=$(find_cached_rpm "$name" "$native" "$cache"); then
+            cached[$name]="$candidate"
+        else
+            query+=("$name")
+        fi
+    done
+    [ "${#missing[@]}" -gt 0 ] || return 0
+
+    rpm_dnf_options
+    if [ "${#query[@]}" -gt 0 ]; then
+        metadata=$(dnf -q "${dnf_options[@]}" repoquery --available \
+            --queryformat '%{name} %{arch}\n' "${query[@]}") || return $?
+        while read -r name arch; do
+            [ -n "$name" ] || continue
+            if [ "$arch" = "$native" ] ||
+               { [ "$arch" = noarch ] && [ -z "${candidates[$name]+set}" ]; }; then
+                candidates[$name]="$name.$arch"
+            fi
+        done <<< "$metadata"
+    fi
+    for name in "${missing[@]}"; do
+        spec="${cached[$name]:-${candidates[$name]:-}}"
+        [ -z "$spec" ] || install+=("$spec")
+    done
+    [ "${#install[@]}" -gt 0 ] || return 0
+
+    echo "Preparing ${#install[@]} RPMs for selected packages in one transaction"
+    # A conflict must never force erasures. Any skipped targets can be read
+    # from their archives, just as in the individual repackage path.
+    dnf install --setopt=keepcache=1 --setopt=install_weak_deps=False \
+        "${dnf_options[@]}" --skip-broken --skip-unavailable -y "${install[@]}" || return $?
+
+    installed="$(rpm -qa --qf '%{NAME}.%{ARCH}\n')" || return $?
+    installed=$'\n'"$installed"$'\n'
+    for name in "${query[@]}"; do
+        spec="${candidates[$name]:-}"
+        [ -n "$spec" ] || continue
+        if [[ "$installed" != *$'\n'"$name.$native"$'\n'* &&
+              "$installed" != *$'\n'"$name.noarch"$'\n'* ]] &&
+           ! find_cached_rpm "$name" "$native" "$cache" >/dev/null; then
+            download+=("$spec")
+        fi
+    done
+    if [ "${#download[@]}" -gt 0 ]; then
+        local archive_dir="$cache/thinstation-repackage/packages"
+        mkdir -p "$archive_dir" || return $?
+        echo "Downloading ${#download[@]} collision-safe RPM archives"
+        dnf download "${dnf_options[@]}" --destdir="$archive_dir" "${download[@]}"
+    fi
+}
+
 # Probe available RPM metadata only after the installed/cache fast paths miss.
 # DNF5 otherwise rejects native-qualified names for noarch-only packages.
 select_available_arch()
 {
     local wanted="$1" native="$2" candidates rpm_name rpm_arch has_native=0 has_noarch=0
-    candidates="$(dnf -q repoquery --available --queryformat '%{name} %{arch}\n' "$wanted")" || return $?
+    candidates="$(dnf -q repoquery --available --queryformat '%{name} %{arch}\n' "$wanted" "${dnf_options[@]}")" || return $?
     while read -r rpm_name rpm_arch; do
         [ "$rpm_name" = "$wanted" ] || continue
         case "$rpm_arch" in
@@ -197,7 +279,8 @@ select_available_arch()
 
 extract_archive()
 {
-    local archive rpm_file native_arch package_spec installed_spec dnf_cache cache_dir selected_arch
+    local archive rpm_file native_arch package_spec installed_spec dnf_cache cache_dir selected_arch spec
+    local -a dnf_options
 
     if [ -n "$RPM" ]; then
         # Explicit external RPM: preserve archive-only behavior.
@@ -222,7 +305,11 @@ extract_archive()
         rpm_file=""
         if [ -z "$installed_spec" ]; then
             rpm_file="$(find_cached_rpm "$package" "$native_arch" "$dnf_cache" || true)"
-
+        fi
+        # The batch already attempted installation for these cached archives.
+        if [ -z "$installed_spec" ] &&
+           { [ -z "$rpm_file" ] || [[ " ${TS_REPACKAGE_PREPARED_PORTS:-} " != *" $package "* ]]; }; then
+            rpm_dnf_options
             # Try normal installation first. DNF must never erase or replace
             # conflicting packages to satisfy this request (--allowerasing is
             # deliberately absent). Installed RPMs are reused on later builds.
@@ -236,7 +323,7 @@ extract_archive()
                 package_spec="$package.$selected_arch"
             fi
             echo "Trying conflict-safe installation: $package_spec"
-            if dnf install --setopt=keepcache=1 --setopt=install_weak_deps=False -y "$package_spec"; then
+            if dnf install --setopt=keepcache=1 --setopt=install_weak_deps=False -y "$package_spec" "${dnf_options[@]}"; then
                 for spec in "$package.$native_arch" "$package.noarch"; do
                     if rpm -q "$spec" >/dev/null 2>&1; then
                         installed_spec="$spec"
@@ -269,9 +356,9 @@ extract_archive()
             # Download only the discovered architecture. Keep a noarch
             # fallback if the native repository candidate disappears.
             selected_arch="${selected_arch:-$native_arch}"
-            if ! dnf download --arch="$selected_arch" --destdir="$cache_dir" "$package"; then
+            if ! dnf download --arch="$selected_arch" --destdir="$cache_dir" "$package" "${dnf_options[@]}"; then
                 if [ "$selected_arch" = noarch ]; then return 1; fi
-                dnf download --arch=noarch --destdir="$cache_dir" "$package" || return $?
+                dnf download --arch=noarch --destdir="$cache_dir" "$package" "${dnf_options[@]}" || return $?
             fi
             rpm_file="$(find_cached_rpm "$package" "$native_arch" "$cache_dir" || true)"
         fi
