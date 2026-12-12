@@ -1,0 +1,15 @@
+# --- Network Time Security
+#
+# Optional. Provision /etc/ntp-nts.servers through the trusted image or local
+# administration to require authenticated time. Put one fully qualified NTS
+# server hostname per line. Empty lines and lines beginning with # are allowed.
+# Use a root-owned regular file without group or other write permission.
+# The server certificate must match its hostname and chain to the system trust
+# store. Install private CA certificates through trusted provisioning.
+# The NTPsec package (ntpd) is required. The local policy overrides legacy time
+# sources and prevents systemd-timesyncd from starting. Invalid or empty policy
+# fails startup. The ordinary NTP setup is used when the policy file is absent.
+# Allow NTS key exchange over TCP 4460 and time queries over UDP 123 to the
+# approved providers. Keep a sufficiently accurate RTC for TLS validation.
+# Automatic RTC writes from the NTP service hooks are disabled in NTS mode.
+# When provisioning on a running system, restart ntpd to apply the policy.
