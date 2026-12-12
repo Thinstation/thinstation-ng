@@ -1802,6 +1802,33 @@ install_python_payloads()
 	fi
 )
 
+cache_pixbuf_loaders()
+{
+	local image_root="$PWD/tmp-tree"
+	local directory="$image_root/usr/lib64/gdk-pixbuf-2.0/2.10.0"
+	local cache line
+	local -a loaders=()
+
+	[ -d "$directory/loaders" ] || return 0
+	echo -e "\tCaching pixbuf loaders"
+	mapfile -d '' -t loaders < <(find "$directory/loaders" -maxdepth 1 \
+		\( -type f -o -type l \) -name '*.so' -print0 | sort -z)
+	cache=$(mktemp "$directory/.loaders.cache.XXXXXX") || return $?
+	# Query only modules in the image and record their paths relative to its root.
+	if { [ "${#loaders[@]}" -eq 0 ] || (
+		set -o pipefail
+		gdk-pixbuf-query-loaders-64 "${loaders[@]}" |
+			while IFS= read -r line; do
+				printf '%s\n' "${line/#\"$image_root\//\"\/}"
+			done
+	); } > "$cache" &&
+	   chmod 0644 "$cache" && mv -f "$cache" "$directory/loaders.cache"; then
+		return 0
+	fi
+	rm -f "$cache"
+	return 1
+}
+
 filesystem_fixups()
 {
 	# Various filesystem fixups
@@ -1855,16 +1882,7 @@ filesystem_fixups()
 			mkfontdir $fontdir
 		done
 			fi
-		if [ -e ./tmp-tree/usr/lib64/gdk-pixbuf-2.0/2.10.0/loaders ] ; then
-			echo -e "\tCaching pixbuf loaders"
-			for loader in `find ./tmp-tree/usr/lib64/gdk-pixbuf-2.0/ -type f -printf "%f "`; do
-				loader=`find /usr/lib64/gdk-pixbuf-2.0/ -name $loader`
-				lver=`echo $loader |cut -d "/" -f5`
-				gdk-pixbuf-query-loaders-64 $loader | \
-					grep -v "#" \
-					>>./tmp-tree/usr/lib64/gdk-pixbuf-2.0/$lver/loaders.cache
-			done
-		fi
+		cache_pixbuf_loaders || echo "Warning: could not generate pixbuf loader cache" >&2
 #		if [ -d ./tmp-tree/usr/lib/pango ] ;then
 #			echo -e "\tCaching pango modules"
 #			for module in `find ./tmp-tree/usr/lib/pango -type f -printf "%f "`; do
