@@ -2,9 +2,9 @@
 
 export PACKAGE=networkmanager-minimal
 export PORTS="NetworkManager NetworkManager-libnm openresolv"
-export CREATE_EMPTY_DIRS="lib64/NetworkManager"
+export CREATE_EMPTY_DIRS="usr/lib64/NetworkManager"
 export DROP_FILES=""
-export DROP_DIRS="etc/rc.d usr/lib64/pppd usr/lib64/doc"
+export DROP_DIRS=""
 repackage -e
 
 returnval=$?

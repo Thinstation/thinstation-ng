@@ -1,7 +1,7 @@
 #!/bin/sh
 export PACKAGE=qrencode-minimal
 export PORTS="qrencode qrencode-libs libpng"
-export DROP_DIRS="usr/share/doc usr/share/man"
+export DROP_DIRS=""
 export DROP_FILES=""
 export CREATE_EMPTY_DIRS=""
 repackage -e

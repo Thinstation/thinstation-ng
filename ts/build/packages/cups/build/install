@@ -3,7 +3,7 @@
 export PACKAGE=cups
 export PORTS="cups cups-browsed cups-client cups-filesystem cups-filters cups-filters-driverless cups-ipptool cups-libs cups-pk-helper python3-cups libcupsfilters libpaper"
 export DROP_FILES="cups.key cups.crt"
-export DROP_DIRS="etc/rc.d etc/init.d etc/rc0.d etc/rc2.d etc/rc3.d etc/rc5.d"
+export DROP_DIRS=""
 export CREATE_EMPTY_DIRS="
 etc/ssl/keys
 etc/ssl/certs

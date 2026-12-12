@@ -2,9 +2,9 @@
 
 export PACKAGE=networkmanager
 export PORTS="NetworkManager NetworkManager-wifi NetworkManager-bluetooth network-manager-applet nm-connection-editor mobile-broadband-provider-info openresolv NetworkManager-libnm libnma NetworkManager-wwan"
-export CREATE_EMPTY_DIRS="lib64/NetworkManager"
+export CREATE_EMPTY_DIRS="usr/lib64/NetworkManager"
 export DROP_FILES=nm-applet.desktop
-export DROP_DIRS="etc/rc.d usr/lib64/pppd usr/lib64/doc"
+export DROP_DIRS=""
 repackage -e
 
 icon-gen networkmanager

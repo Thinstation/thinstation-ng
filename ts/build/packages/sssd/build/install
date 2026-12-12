@@ -25,7 +25,7 @@ adcli
 oddjob
 oddjob-gpupdate"
 export DROP_FILES=""
-export DROP_DIRS="var/lib/gssproxy/default.sock"
+export DROP_DIRS=""
 export CREATE_EMPTY_DIRS=""
 repackage -e
 
