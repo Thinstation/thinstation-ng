@@ -24,11 +24,7 @@ export PORTS="	exo \
 		gtk-xfce-engine \
 "
 
-export DROP_DIRS="	xfce4/backdrops \
-			xfce4/xfwm4 \
-			xfce4/dev-tools \
-			backgrounds \
-			themes/Default/balou"
+export DROP_DIRS=""
 
 export DROP_FILES="	xfce4-about.desktop \
 			google-chrome.desktop \

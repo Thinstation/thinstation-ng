@@ -1,4 +1,31 @@
 #firewalld 30
+# BEGIN FIREWALLD BUILD-TIME NETBIOS CLEANUP
+# Check modules in the staged image, never the build host's running kernel.
+firewalld_netbios_module_present=false
+for firewalld_module_root in ${FIREWALLD_MODULE_ROOTS:-/usr/lib64/modules /lib/modules}; do
+  [ -d "$firewalld_module_root" ] || continue
+  if [ -n "$(find "$firewalld_module_root" -type f -name 'nf_conntrack_netbios_ns.ko*' -print -quit)" ] ||
+     grep -s -q '/nf_conntrack_netbios_ns\.ko' "$firewalld_module_root"/*/modules.builtin; then
+    firewalld_netbios_module_present=true
+    break
+  fi
+done
+if [ "$firewalld_netbios_module_present" = false ]; then
+  for firewalld_zone_dir in ${FIREWALLD_ZONE_DIRS:-/etc/firewalld/zones /usr/lib/firewalld/zones}; do
+    for firewalld_zone in home internal FedoraWorkstation; do
+      firewalld_zone_file="$firewalld_zone_dir/$firewalld_zone.xml"
+      [ -f "$firewalld_zone_file" ] || continue
+      sed -i '/name="samba-client"/d' "$firewalld_zone_file" || exit $?
+    done
+  done
+  for firewalld_service_dir in ${FIREWALLD_SERVICE_DIRS:-/usr/lib/firewalld/services /etc/firewalld/services}; do
+    firewalld_service_file="$firewalld_service_dir/netbios-ns.xml"
+    [ -f "$firewalld_service_file" ] || continue
+    sed -i '/<helper name="netbios-ns"\/>/d' "$firewalld_service_file" || exit $?
+  done
+fi
+# END FIREWALLD BUILD-TIME NETBIOS CLEANUP
+
 systemctl enable firewalld
 ln -sf firewalld-standard.conf /etc/firewalld/firewalld.conf
 

@@ -261,12 +261,11 @@ remove_early_from_deferred()
 {
 	local path rel
 
+	# Only remove duplicate files and links. Empty directories can be required at runtime.
 	while IFS= read -r -d '' path; do
 		rel=${path#./}
 		rm -f "$DEFERRED_DIR/$rel"
 	done < <(find "$USR_DIR" \( -type f -o -type l \) -print0)
-
-	find "$DEFERRED_DIR/usr" -depth -type d -empty -delete
 }
 
 same_symlink()

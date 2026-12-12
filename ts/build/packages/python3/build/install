@@ -2,7 +2,8 @@
 
 export PACKAGE=python3
 export PORTS="python3 python-unversioned-command python3-libs python3-tkinter python3-gobject-base python3-gobject python3-abrt-addon"
-export DROP_DIRS="usr/lib64/python3/lib2to3 usr/lib64/python3.13/ensurepip usr/lib64/python3.13/turtledemo usr/lib64/python3/distutils lib64x/python3/test"
+python_stdlib=$(python3 -c 'import sysconfig; print(sysconfig.get_path("stdlib"))') || exit $?
+export DROP_DIRS="$python_stdlib/ensurepip $python_stdlib/turtledemo"
 export DROP_FILES="turtle.py"
 repackage -e
 
