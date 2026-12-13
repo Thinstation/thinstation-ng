@@ -2339,11 +2339,21 @@ wrap_efi()
 		if [ -e /usr/share/ipxe/undionly.kpxe ] && [ -e /usr/share/ipxe/ipxe-snponly-x86_64.efi ]; then
 			sys_copy /usr/share/ipxe/undionly.kpxe $ESP/boot/ipxe/undionly.kpxe
 			sys_copy /usr/share/ipxe/ipxe-snponly-x86_64.efi $ESP/boot/ipxe/ipxe.efi
-			sys_copy boot-images/templates/ipxe/$ts_grubtheme/autoexec.ipxe $ESP/boot/ipxe/autoexec.ipxe
+			local ipxe_template="boot-images/templates/ipxe/$ts_grubtheme/autoexec.ipxe"
+			if [ ! -f "$ipxe_template" ]; then
+				ipxe_template=boot-images/templates/ipxe/default/autoexec.ipxe
+			fi
+			sys_copy "$ipxe_template" "$ESP/boot/ipxe/autoexec.ipxe"
 			sed -i -e "s/\$KERNEL_PARAMETERS/$KERNEL_PARAMETERS/g" $ESP/boot/ipxe/autoexec.ipxe
 		fi
 		if [ -e /usr/share/ipxe/secureboot/snponly.efi ] && [ -e /usr/share/ipxe/secureboot/snponly-shim.efi ]; then
 			sys_copy /usr/share/ipxe/secureboot/snponly.efi $ESP/boot/ipxe/snponly.efi
+			# Some UEFI firmware drops the shim pathname. The shim then
+			# requests ipxe.efi from the TFTP root.
+			sys_copy /usr/share/ipxe/secureboot/snponly.efi "$ESP/ipxe.efi"
+			if [ -f "$ESP/boot/ipxe/autoexec.ipxe" ]; then
+				sys_copy "$ESP/boot/ipxe/autoexec.ipxe" "$ESP/autoexec.ipxe"
+			fi
 			# snponly-shim.efi may be a symlink to shimx64.efi in the Fedora
 			# package. The EFI staging image is FAT and cannot represent symlinks,
 			# so dereference it here and store a real file in efi-source.
