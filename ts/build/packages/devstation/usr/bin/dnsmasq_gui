@@ -151,9 +151,6 @@ read_config() {
 		DHCP_END_3="1"
 		DHCP_END_4="150"
 
-		BIOS_FILE="boot/grub2/pxeboot.img"
-		EFI_FILE="EFI/BOOT/grubx64.efi"
-
 		LAN_IP_1="192"
 		LAN_IP_2="168"
 		LAN_IP_3="1"
@@ -164,6 +161,14 @@ read_config() {
 		LAN_INTERFACE=""
 		WAN_INTERFACE=""
 	fi
+
+	# Update the former defaults in saved configurations and keep custom paths.
+	case "$BIOS_FILE" in
+		""|boot/grub2/pxeboot.img) BIOS_FILE="boot/ipxe/undionly.kpxe" ;;
+	esac
+	case "$EFI_FILE" in
+		""|EFI/BOOT/grubx64.efi) EFI_FILE="boot/ipxe/snponly-shim.efi" ;;
+	esac
 }
 
 save_config() {
@@ -198,23 +203,36 @@ EOF
 }
 
 enable_dnsmasq() {
+	local boot_server="${LAN_IP_1}.${LAN_IP_2}.${LAN_IP_3}.${LAN_IP_4}"
+
 	# Writing dnsmasq configuration
 	echo "Writing dnsmasq configuration to $CONFIG_FILE..."
 	cat << EOF > $DNSMASQ_CONFIG_FILE
 interface=$LAN_INTERFACE
 bind-interfaces
+# Keep boot filenames in the BOOTP header for EFI shims that read it.
+dhcp-no-override
 dhcp-range=$DHCP_START_1.$DHCP_START_2.$DHCP_START_3.$DHCP_START_4,$DHCP_END_1.$DHCP_END_2.$DHCP_END_3.$DHCP_END_4,12h
 dhcp-option=option:router,${LAN_IP_1}.${LAN_IP_2}.${LAN_IP_3}.${LAN_IP_4}
-dhcp-option=66,${LAN_IP_1}.${LAN_IP_2}.${LAN_IP_3}.${LAN_IP_4}
+dhcp-userclass=set:ipxe,iPXE
 dhcp-match=set:bios-x86,option:client-arch,0
-dhcp-match=set:bios-x86-http,option:client-arch,14
+dhcp-match=set:bios-x86-http,option:client-arch,20
 dhcp-match=set:efi-x86_64,option:client-arch,7
 dhcp-match=set:efi-x86_64,option:client-arch,9
-dhcp-match=set:efi-x86_64-http,option:client-arch,10
-dhcp-option=tag:bios-x86,option:bootfile-name,$BIOS_FILE
-dhcp-option=tag:bios-x86-http,option:bootfile-name,http://${LAN_IP_1}.${LAN_IP_2}.${LAN_IP_3}.${LAN_IP_4}/$BIOS_FILE
-dhcp-option=tag:efi-x86_64,option:bootfile-name,$EFI_FILE
-dhcp-option=tag:efi-x86_64-http,option:bootfile-name,http://${LAN_IP_1}.${LAN_IP_2}.${LAN_IP_3}.${LAN_IP_4}/$EFI_FILE
+dhcp-match=set:efi-x86_64-http,option:client-arch,16
+dhcp-vendorclass=set:http-client,HTTPClient
+dhcp-boot=tag:ipxe,http://$boot_server/boot/ipxe/autoexec.ipxe,,$boot_server
+dhcp-option-force=tag:ipxe,67,http://$boot_server/boot/ipxe/autoexec.ipxe
+dhcp-boot=tag:!ipxe,tag:!http-client,tag:bios-x86,$BIOS_FILE,,$boot_server
+dhcp-option-force=tag:!ipxe,tag:!http-client,tag:bios-x86,67,$BIOS_FILE
+# UEFI DHCP does not report Secure Boot state. Use the shim for both modes.
+dhcp-boot=tag:!ipxe,tag:!http-client,tag:efi-x86_64,$EFI_FILE,,$boot_server
+dhcp-option-force=tag:!ipxe,tag:!http-client,tag:efi-x86_64,67,$EFI_FILE
+dhcp-boot=tag:!ipxe,tag:http-client,tag:bios-x86-http,http://$boot_server/$BIOS_FILE,,$boot_server
+dhcp-option-force=tag:!ipxe,tag:http-client,tag:bios-x86-http,67,http://$boot_server/$BIOS_FILE
+dhcp-boot=tag:!ipxe,tag:http-client,tag:efi-x86_64-http,http://$boot_server/$EFI_FILE,,$boot_server
+dhcp-option-force=tag:!ipxe,tag:http-client,tag:efi-x86_64-http,67,http://$boot_server/$EFI_FILE
+dhcp-option-force=tag:!ipxe,tag:http-client,60,HTTPClient
 EOF
 
 	# Configure the network interface via nmcli
@@ -246,8 +264,8 @@ EOF
 	firewall-cmd --permanent --zone=internal --add-service=http --add-service=tftp --add-service=dns --add-service=dhcp --add-service=ipp --add-service=ipp-client
 	firewall-cmd --reload
 
-	# Start dnsmasq
-	systemctl start dnsmasq
+	# Apply the new rules even if dnsmasq is already running.
+	systemctl restart dnsmasq
 }
 
 disable_dnsmasq()
