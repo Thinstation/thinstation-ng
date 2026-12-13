@@ -2348,12 +2348,6 @@ wrap_efi()
 		fi
 		if [ -e /usr/share/ipxe/secureboot/snponly.efi ] && [ -e /usr/share/ipxe/secureboot/snponly-shim.efi ]; then
 			sys_copy /usr/share/ipxe/secureboot/snponly.efi $ESP/boot/ipxe/snponly.efi
-			# Some UEFI firmware drops the shim pathname. The shim then
-			# requests ipxe.efi from the TFTP root.
-			sys_copy /usr/share/ipxe/secureboot/snponly.efi "$ESP/ipxe.efi"
-			if [ -f "$ESP/boot/ipxe/autoexec.ipxe" ]; then
-				sys_copy "$ESP/boot/ipxe/autoexec.ipxe" "$ESP/autoexec.ipxe"
-			fi
 			# snponly-shim.efi may be a symlink to shimx64.efi in the Fedora
 			# package. The EFI staging image is FAT and cannot represent symlinks,
 			# so dereference it here and store a real file in efi-source.
