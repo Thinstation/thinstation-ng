@@ -37,7 +37,7 @@ ThinStation itself has many contributors, with special thanks to:
 ThinStation now requires either:
 1. A **Fedora-based** host environment.
 2. The preconfigured **DevStation** Installer to set up the development environment.
-3. **WSL** and the minimal ThinStation root fs
+3. **WSL 2** with Fedora Linux.
 
 ### Using a Fedora Host
 
@@ -77,38 +77,30 @@ The **DevStation** image is installed through the DevStation **Installer**, whic
     - Setup the build environment.
 5. Once installed, reboot into the DevStation environment.
 
-### Importing ThinStation into WSL and Setting Up the Development Environment
+### Using Fedora on WSL 2
 
-To get started with ThinStation on a Windows system using Windows Subsystem for Linux (WSL), follow these steps to download the distribution tarball, import it into WSL, and prepare your development environment.
+From an administrator PowerShell window, install the [official Fedora Linux 44 WSL image](https://fedoraproject.org/misc/).
 
-#### Step 1: Download the ThinStation Tarball
+```powershell
+wsl --install -d FedoraLinux-44
+```
 
-1. Download a root fs from the official ThinStation website [here](https://www.thinstation.org/thinstation.tar.xz).
-2. Once downloaded, expand the archive to for example `Downloads/thinstation.tar`.
+Restart Windows if prompted. If Fedora did not open automatically, launch it from PowerShell.
 
-#### Step 2: Import ThinStation into WSL
+```powershell
+wsl -d FedoraLinux-44
+```
 
-1. Open Windows Terminal or your preferred PowerShell or Command Prompt interface.
-2. Ensure WSL is installed on your system. If not, you can install it by following the official Microsoft guide.
-3. Use the following command to import ThinStation into WSL:
+Complete Fedora's first-run account setup. In the Fedora shell, install Git and clone ThinStation into your Linux home directory.
 
-   ```bash
-   wsl --import ThinStation $HOME\WSL\ThinStation $HOME\Downloads\thinstation.tar
-   ```
+```bash
+sudo dnf install git
+cd ~
+git clone --branch 7.4-Stable https://github.com/Thinstation/thinstation-ng.git
+cd thinstation-ng
+```
 
-#### Step 3: Clone the thinstation-ng Repository
-
-1. Launch the ThinStation distribution in WSL by typing:
-
-   ```bash
-   wsl -d ThinStation
-   ```
-2. Clone the thinstation-ng repository:
-
-   ```bash
-   git clone --branch 7.4-Stable https://github.com/Thinstation/thinstation-ng.git
-   cd thinstation-ng
-   ```
+Continue with [Getting Started](#getting-started) to set up the build environment.
 
 ## Notes
 
