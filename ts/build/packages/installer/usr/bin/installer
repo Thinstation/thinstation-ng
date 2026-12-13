@@ -535,7 +535,10 @@ install_check
 
 if is_enabled $INSTALLER_DEV ; then
 	x_echo "Almost Done" "You can now make your first image by going to  <b>/thinstation</b> and running <b>./setup-chroot</b>. From there, <b>cd /build</b> and run <b>./build</b>"
-	x_echo "PXE Booting" "This DevStation is a <b>PXE boot server</b>. You can set it's IP address as the <b>Next boot server</b> in your DHCP server config. Also set the boot file to <b>boot/grub2/pxeboot.img</b> for BIOS systems and <b>EFI/boot/bootx64.efi</b> for EFI systems. This will let clients boot directly from images created in the build env of this workstation."
+	x_echo "PXE Booting" \
+		"This DevStation serves ThinStation images over PXE. If you use a separate DHCP server, set DevStation's IP address as the <b>next server</b>." \
+		"For <b>BIOS</b>, use <b>boot/ipxe/undionly.kpxe</b> as the boot file. For <b>x86-64 UEFI</b>, use <b>boot/ipxe/snponly-shim.efi</b> with Secure Boot on or off." \
+		"Send the same boot filename in both the <b>BOOTP file field</b> and <b>DHCP option 67</b>."
 	x_echo "All Done!" "Your system is now bootable with the ThinStation development environment."
 	x_echo "Like and subscibe" "If you find this project useful, please go to <b>https://www.github.com/thinstation/thinstation-ng</b> and give us a star! Donations are even more appreciated."
 fi
