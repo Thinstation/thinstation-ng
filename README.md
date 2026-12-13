@@ -55,7 +55,7 @@ ThinStation now requires either:
 - Clone the ThinStation repository:
 
    ```bash
-   git clone https://github.com/Thinstation/thinstation-ng.git
+   git clone --branch 7.4-Stable https://github.com/Thinstation/thinstation-ng.git
    cd thinstation-ng
    ```
 
@@ -67,7 +67,7 @@ The **DevStation** image is installed through the DevStation **Installer**, whic
 
 #### Steps to Use the DevStation Installer:
 
-1. Download the DevStation Installer from the ThinStation [Website](https://www.thinstation.org/TS-7.2.0-Installer-0701.iso)
+1. Download the [ThinStation 7.4.1 DevStation Installer ISO](https://www.thinstation.org/TS-7.4.1-Installer-1212.iso).
 2. Boot the installer on your system.
 3. Follow the prompts to:
     - Collect credentials.
@@ -106,7 +106,7 @@ To get started with ThinStation on a Windows system using Windows Subsystem for 
 2. Clone the thinstation-ng repository:
 
    ```bash
-   git clone https://www.github.com/thinstation/thinstation-ng.git
+   git clone --branch 7.4-Stable https://github.com/Thinstation/thinstation-ng.git
    cd thinstation-ng
    ```
 
