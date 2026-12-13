@@ -2,7 +2,24 @@
 
 set boot_url http://${next-server}
 set BOOT_IMAGE /boot/vmlinuz
-kernel ${boot_url}${BOOT_IMAGE} BOOT_IMAGE=${BOOT_IMAGE} $KERNEL_PARAMETERS boot_device=${boot_url}
-initrd ${boot_url}/boot/initrd
-iseq ${platform} efi && shim ${boot_url}/EFI/BOOT/BOOTX64.EFI ||
-boot
+
+set boot_stage loading the kernel
+kernel ${boot_url}${BOOT_IMAGE} BOOT_IMAGE=${BOOT_IMAGE} $KERNEL_PARAMETERS boot_device=${boot_url} || goto boot_failed
+
+set boot_stage loading the initrd
+initrd ${boot_url}/boot/initrd || goto boot_failed
+
+iseq ${platform} efi || goto boot_kernel
+set boot_stage loading the UEFI shim
+shim ${boot_url}/EFI/BOOT/BOOTX64.EFI || goto boot_failed
+
+:boot_kernel
+set boot_stage starting the kernel
+boot || goto boot_failed
+exit 0
+
+:boot_failed
+echo ThinStation PXE boot failed while ${boot_stage}.
+echo Returning to firmware in 10 seconds.
+sleep 10 ||
+exit 1
