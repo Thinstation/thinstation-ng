@@ -30,7 +30,7 @@ ThinStation itself has many contributors, with special thanks to:
 
 - ThinStation now uses **Fedora** binaries and the **DNF** package manager for improved compatibility and maintainability.
 - A utility has been added to configure `dnsmasq` as a DHCP/DNS/Router to DevStation.
-- All boot images except GRUB have been deprecated.
+- ThinStation uses **GRUB** for local boot from installation media or local storage. DevStation defaults to **iPXE** for network boot.
 
 ## System Requirements
 
