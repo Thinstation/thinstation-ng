@@ -1,7 +1,7 @@
 #!/bin/sh
 
 export PACKAGE=glib
-export PORTS="glib glib-networking gvfs gvfs-client gvfs-goa gvfs-mtp dconf gsettings-desktop-schemas"
+export PORTS="glib glib-networking gvfs gvfs-archive gvfs-client gvfs-goa gvfs-mtp dconf gsettings-desktop-schemas"
 export DROP_FILES="gio-querymodule gtester gtester-report gresource gobject-query glib-mkenums glib-gettextize glib-genmarshal glib-compile-resources gdbus-codegen dconf-editor"
 export DROP_DIRS="usr/share/locale"
 export CREATE_EMPTY_DIRS="usr/share/gvfs/remote-volume-monitors"
