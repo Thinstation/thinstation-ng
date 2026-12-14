@@ -9,7 +9,9 @@ ThinStation is free and open source, but AI time and compute resources are not f
 
 If ThinStation is useful to you, please consider supporting its development. Any amount helps, and donating is entirely optional.
 
-[**Donate via PayPal on thinstation.org**](https://thinstation.org/) — click the **Donate** button on the official website.
+[**Donate with PayPal**](https://www.thinstation.org/support/#donate) or visit [Support](https://www.thinstation.org/support/) to report a bug, send a fix, or test a build.
+
+For [custom work](https://www.thinstation.org/support/#custom-work), work directly with ThinStation maintainer Donald A. Cupp Jr. on appliance design, immutable Linux images, application packaging, and deployment.
 
 README - Displaying this file can be disabled by touching `/ts/etc/READ`
 
