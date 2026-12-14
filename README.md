@@ -13,6 +13,8 @@ If ThinStation is useful to you, please consider supporting its development. Any
 
 README - Displaying this file can be disabled by touching `/ts/etc/READ`
 
+[Project website](https://www.thinstation.org/) · [Downloads](https://www.thinstation.org/downloads/) · [Appliance walkthrough](https://www.thinstation.org/appliance/)
+
 Visit the ThinStation [Wiki](https://github.com/Thinstation/thinstation-ng/wiki/Getting-Started-with-ThinStation)
 
 ThinStation is a small, yet powerful, Open Source thin client operating system supporting:
@@ -67,7 +69,7 @@ The **DevStation** image is installed through the DevStation **Installer**, whic
 
 #### Steps to Use the DevStation Installer:
 
-1. Download the [ThinStation 7.4.1 DevStation Installer ISO](https://www.thinstation.org/TS-7.4.1-Installer-1212.iso).
+1. Get the DevStation Installer ISO from the [ThinStation Downloads page](https://www.thinstation.org/downloads/).
 2. Boot the installer on your system.
 3. Follow the prompts to:
     - Collect credentials.
