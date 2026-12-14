@@ -172,8 +172,11 @@ stage2()
 	local procs
 
 	ROOT=/
+	. etc/os-release
+	RPM_VER=$(awk -v n="$VERSION_ID" 'BEGIN {print n / 10 + 3}')
 	import_trusted_rpm_keys
 	cp -a /ts/repos/* /etc/yum.repos.d/.
+	sed -i -e "s/\$RPM_VER/$RPM_VER/g" /etc/yum.repos.d/thinstation.repo
 	import_trusted_rpm_keys
 	dnf_makecache
 	dnf_install --allowerasing $ts_ports #$other_ports
